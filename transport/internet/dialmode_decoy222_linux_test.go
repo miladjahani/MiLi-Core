@@ -43,7 +43,7 @@ func TestDialModeFakeSniSendsTheDecoyFirst(t *testing.T) {
 		}
 	}()
 	addr := ln.Addr().(*net.TCPAddr)
-	conn, err := DialSystem(context.Background(), net.TCPDestination(net.IPAddress(addr.IP), net.Port(addr.Port)), &SocketConfig{DialMode: "Decoy222.5.decoy.example.com"})
+	conn, err := DialSystem(context.Background(), net.TCPDestination(net.IPAddress(addr.IP), net.Port(addr.Port)), &SocketConfig{DialMode: "mili.5.decoy.example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

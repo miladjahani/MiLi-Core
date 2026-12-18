@@ -1,4 +1,4 @@
-name: Build and Release MiLi-Core
+name: Test, Build and Release MiLi-Core
 
 on:
   push:
@@ -7,23 +7,46 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, e.g. 26.12.15-mili.1"
+        description: "Release version tag (e.g. v26.12.15-mili.2)"
         required: true
-        default: "26.12.15-mili.1"
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout codebase
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Run MiLi-Core Unit & Linux Kernel SNI-Spoofing Tests
+        run: |
+          go test -v ./transport/internet/decoy/... ./transport/internet/... ./infra/conf/... ./main/commands/all/tls/...
+
+      - name: Smoke Test Compiled Binary CLI & Hop Measurement
+        run: |
+          go build -o /tmp/mili-core ./main
+          /tmp/mili-core tls mili mili.auto.smart
+          /tmp/mili-core tls mili -addr 1.1.1.1:443 mili.auto.cf
+          /tmp/mili-core tls mili -addr 188.114.99.0:443 mili.dns.cf
+
   build:
+    needs: test
     strategy:
       matrix:
         include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
           - goos: android
             goarch: arm64
           - goos: windows
             goarch: amd64
-          - goos: linux
-            goarch: amd64
-          - goos: linux
-            goarch: arm64
           - goos: darwin
             goarch: arm64
       fail-fast: false
@@ -37,7 +60,7 @@ jobs:
       - name: Checkout codebase
         uses: actions/checkout@v4
 
-      - name: Set up NDK (Android)
+      - name: Set up Android NDK
         if: matrix.goos == 'android'
         run: |
           wget -qO android-ndk.zip https://dl.google.com/android/repository/android-ndk-r28b-linux.zip
@@ -55,7 +78,7 @@ jobs:
       - name: Build MiLi-Core
         run: |
           mkdir -p build_assets
-          COMMID=$(git rev-parse --short HEAD)
+          COMMID=$(git describe --always --dirty)
           LDFLAGS="-X github.com/xtls/xray-core/core.build=MiLi-Core-${COMMID} -s -w -buildid="
           OUT=build_assets/mili-core
           if [[ ${GOOS} == 'windows' ]]; then
@@ -67,10 +90,10 @@ jobs:
           go build -o ${OUT} -trimpath -buildvcs=false -gcflags="all=-l=4" -ldflags="${LDFLAGS}" -v ./main
           cp LICENSE build_assets/
 
-      - name: Upload Artifacts
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MiLi-Core-${{ matrix.goos }}-${{ matrix.goarch }}
+          name: mili-core-${{ matrix.goos }}-${{ matrix.goarch }}
           path: ./build_assets/*
 
   release:
@@ -79,11 +102,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download Builds
+      - name: Download All Binaries
         uses: actions/download-artifact@v4
         with:
           path: dist
-          pattern: MiLi-Core-*
+          pattern: mili-core-*
 
       - name: Publish GitHub Release
         env:
@@ -92,11 +115,15 @@ jobs:
           INPUT_VER: ${{ inputs.version }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          TAG="${REF_NAME}"
-          if [[ -n "$INPUT_VER" ]]; then TAG="v${INPUT_VER#v}"; fi
+          TAG="${INPUT_VER:-${REF_NAME}}"
+          TAG="v${TAG#v}"
           cd dist
-          for d in MiLi-Core-*; do
-            if [ -f "$d/mili-core.exe" ]; then mv "$d/mili-core.exe" "mili-core-${d#MiLi-Core-}.exe"; else mv "$d/mili-core" "mili-core-${d#MiLi-Core-}"; fi
+          for d in mili-core-*; do
+            if [ -f "$d/mili-core.exe" ]; then
+              mv "$d/mili-core.exe" "${d}.exe"
+            else
+              mv "$d/mili-core" "${d}"
+            fi
           done
           ls -lh mili-core-*
-          gh release create "$TAG" mili-core-* --latest --target "$GITHUB_SHA" --title "MiLi-Core $TAG" --notes "Native MiLiOS Xray Core with MiLiStealth (Cross-Platform Embed for Windows/Android/macOS/Linux + Auto-TTL Sendfile for Android/Linux) and Smart Rotating Decoy Pool." || gh release upload "$TAG" mili-core-* --clobber
+          gh release create "$TAG" mili-core-* --latest --target "$GITHUB_SHA" --title "MiLi-Core $TAG" --notes "Native MiLiOS Zero-Copy SNI-Spoofing Core with 279-domain Smart Rotating Decoy Pool (mili.auto.smart / mili.auto.cf / mili.auto.ir / mili.auto.global). Tested & verified on Linux kernel before release."

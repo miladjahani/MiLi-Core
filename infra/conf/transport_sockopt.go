@@ -213,18 +213,18 @@ func (c *SocketConfig) Build() (*internet.SocketConfig, error) {
 		}
 	}
 
-	spoof, anyOS, err := internet.CheckDialMode(c.DialMode)
+	decoyOpt, err := internet.CheckDialMode(c.DialMode)
 	if err != nil {
 		return nil, err
 	}
-	if spoof {
+	if decoyOpt != nil {
 		switch {
-		case !anyOS && runtime.GOOS != "linux" && runtime.GOOS != "android":
-			return nil, errors.New(`dialMode "Decoy222" works only on Linux and Android, except its embed method`)
+		case !decoyOpt.Embedded() && runtime.GOOS != "linux" && runtime.GOOS != "android":
+			return nil, errors.New(`dialMode "MiLi" works only on Linux and Android, except embed`)
 		case tfo > 0 || c.TcpMptcp:
-			return nil, errors.New(`dialMode "Decoy222" can't be combined with tcpFastOpen or tcpMptcp`)
+			return nil, errors.New(`dialMode "MiLi" can't be combined with tcpFastOpen or tcpMptcp`)
 		case c.DialerProxy != "":
-			errors.LogWarning(context.Background(), `dialMode "Decoy222" does nothing on an outbound with dialerProxy "`, c.DialerProxy, `": set it on that outbound`)
+			errors.LogWarning(context.Background(), `dialMode "MiLi" does nothing on an outbound with dialerProxy "`, c.DialerProxy, `": set it on that outbound`)
 		}
 	}
 

@@ -1,13 +1,24 @@
-# MiLi-Core (Native MiLiOS Stealth Core)
+# MiLi-Core (Native Zero-Copy SNI-Spoofing Engine)
 
-هسته بومی و بهینه‌شده **MiLi-Core** مبتنی بر Xray-core با موتور اختصاصی **MiLiStealth** برای عبور هوشمند از فیلترینگ SNI بدون نیاز به دسترسی روت در **اندروید، ویندوز، لینوکس و مک**.
+Native MiLiOS Xray-core build featuring Linux/Android unprivileged kernel zero-copy `sendfile()` SNI-Spoofing with a built-in **279-domain Smart Rotating Decoy Pool**.
 
-## ویژگی‌های کلیدی
-- **پشتیبانی بومی ویندوز و کراس‌پلتفرم (`MiLiStealth.embed.auto.smart`)**: بدون نیاز به روت و بدون نیاز به ابزار جانبی، روی **Windows (v2rayN)**، **Android (v2rayNG / MahsaNG)**، **macOS** و **Linux** کار می‌کند.
-- **حالت فوق‌سریع اندروید/لینوکس (`MiLiStealth.auto.smart`)**: تزریق بسته جعلی Zero-Copy با TTL هوشمند.
-- **استخر چرخشی هوشمند Decoy (`smart`)**: بدون وابستگی به یک دامنه ثابت؛ در هر اتصال به‌صورت خودکار از دامنه‌های سالم و پرسرعت استفاده می‌کند.
-- **سازگاری کامل با `Decoy222.*`**: کانفیگ‌های قبلی نیز بدون تغییر اجرا می‌شوند.
+## Syntax
 
-## نحوه استفاده در ویندوز (v2rayN) و اندروید (v2rayNG)
-1. فایل باینری سیستم خود را از بخش **Releases** دانلود کنید (`mili-core-windows-amd64.exe` برای ویندوز یا `mili-core-android-arm64` برای اندروید).
-2. در v2rayN فایل را جایگزین `xray.exe` (در پوشه `bin/xray`) کنید و در پنل **MiLiOS** حالت **MiLi Stealth** را روی `MiLiStealth.embed.auto.smart` قرار دهید.
+```json
+"sockopt": { "dialMode": "mili.auto.smart" }
+```
+
+Format:
+```
+mili.[strict.][dns.][hello|swap|hex|get|post|embed.][auto|1..255|ipopt|md5.]<smart|cf|ir|global|domain|hex>
+```
+
+## Built-in Rotating Decoy Pools (279 Verified Domains)
+
+- `mili.auto.smart` — Zero-copy SNI-Spoofing (Linux/Android, auto `n-2` TTL) rotating per connection across all **279** whitelisted domains.
+- `mili.auto.cf` — Rotates across **118** Cloudflare-hosted whitelisted domains (ideal for Cloudflare CDN / Worker IPs such as `188.114.99.0`).
+- `mili.auto.ir` — Rotates across **89** Iranian domestic whitelisted domains.
+- `mili.auto.global` — Rotates across **72** global CDN & tech domains.
+- `mili.dns.cf` — Resolves the decoy domain's own IP for strict `(IP, SNI)` pair whitelists.
+- `mili.swap.auto.smart` — Full ClientHello SNI swap.
+- `mili.embed.auto.smart` — Experimental cross-platform TLS-extension embed mode.

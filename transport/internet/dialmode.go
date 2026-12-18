@@ -3,7 +3,6 @@ package internet
 import (
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/xtls/xray-core/common/errors"
 	"github.com/xtls/xray-core/common/net"
@@ -45,16 +44,15 @@ const dialModeSeparator = ";"
 // combined with "oob4"/"oob6", nor "ttl" with "ttl4"/"ttl6", e.g. "oob4.0,0;oob6.5,_,8"
 // sends oob.0,0 on IPv4 and oob.5,_,8 on IPv6.
 //
-// "Decoy222.[strict.][<method>.]<drop>.<name>" sends, before a TLS ClientHello, a decoy whose
-// SNI is <name> and that reaches the middlebox but dies before the server; the kernel's
-// retransmission then carries the real ClientHello. Linux and Android, no root; see
-// decoy.Parse for the parts: "Decoy222.auto.chatgpt.com", "Decoy222.fullhello.17.chatgpt.com".
+// "mili.[strict.][dns.][hello|swap|hex|get|post|embed.][1..255|ipopt|md5.]<name or hex>"
+// sends, before a TLS ClientHello, a decoy that reaches the middlebox but dies before the
+// server; the kernel's retransmission then carries the real bytes. Linux and Android (embed:
+// any OS), no root: "mili.smart", "mili.swap.17.smart".
 // Not with "oob" or "ttl", and not under a finalmask that splits the ClientHello (fragment).
 const (
 	oobDialModeName      = "oob"
 	ttlDialModeName      = "ttl"
-	decoy222DialModeName = "Decoy222"
-	miliStealthDialModeName = "MiLiStealth"
+	miliDialModeName = "mili"
 )
 
 // dialModePassthroughToken, in place of a value in a list, leaves the write at its
@@ -89,35 +87,35 @@ func (o dialModeOption) appliesTo(ipv6 bool) bool {
 	}
 }
 
-// dialModeOptions holds the parsed oob, ttl and Decoy222 options of a dialMode.
+// dialModeOptions holds the parsed oob, ttl and mili options of a dialMode.
 type dialModeOptions struct {
 	oob     []dialModeOption
 	ttl     []dialModeOption
 	fakeSni *decoy.Option
 }
 
-func CheckDialMode(dialMode string) (spoof, anyOS bool, err error) {
-	if !strings.Contains(strings.ToLower(dialMode), strings.ToLower(decoy222DialModeName)) {
-		return false, false, nil
+// CheckDialMode returns the mili option of a dialMode, or nil without one.
+func cutMiLiPrefix(entry string) (string, bool) {
+	low := strings.ToLower(entry)
+	if strings.HasPrefix(low, "mili.") {
+		return entry[5:], true
+	}
+	if strings.HasPrefix(low, "milistealth.") {
+		return entry[12:], true
+	}
+	return "", false
+}
+
+func CheckDialMode(dialMode string) (*decoy.Option, error) {
+	low := strings.ToLower(dialMode)
+	if !strings.Contains(low, "mili.") && !strings.Contains(low, "milistealth.") {
+		return nil, nil
 	}
 	opts, err := parseDialMode(dialMode)
 	if err != nil {
-		return false, false, err
+		return nil, err
 	}
-	return opts.fakeSni != nil, opts.fakeSni != nil && opts.fakeSni.Embedded(), nil
-}
-
-var parsedDialModes sync.Map
-
-func cachedDialMode(dialMode string) (*dialModeOptions, error) {
-	if opts, ok := parsedDialModes.Load(dialMode); ok {
-		return opts.(*dialModeOptions), nil
-	}
-	opts, err := parseDialMode(dialMode)
-	if err == nil {
-		parsedDialModes.Store(dialMode, opts)
-	}
-	return opts, err
+	return opts.fakeSni, nil
 }
 
 // parseDialMode splits a dialMode into its ";"-separated options and parses each. Within
@@ -127,18 +125,11 @@ func parseDialMode(dialMode string) (*dialModeOptions, error) {
 	opts := &dialModeOptions{}
 	seen := map[string]bool{} // option name plus family, e.g. "oob", "ttl4"
 	for _, entry := range strings.Split(dialMode, dialModeSeparator) {
-		if value, ok := strings.CutPrefix(entry, miliStealthDialModeName+"."); ok {
-			if opts.fakeSni, ok = decoy.Parse(value); !ok || seen[decoy222DialModeName] {
-				return nil, errors.New(`invalid dialMode, want "MiLiStealth.[strict.][clienthello|fullhello|hellostart|hostname|hex|embed.]<auto|1..255>.<smart|domain>" once: `, dialMode)
+		if value, ok := cutMiLiPrefix(entry); ok {
+			if opts.fakeSni, ok = decoy.Parse(value); !ok || seen[miliDialModeName] {
+				return nil, errors.New(`invalid dialMode, want "mili.[strict.][dns.][hello|swap|hex|get|post|embed.][1..255|ipopt|md5.]<name|smart|cf|ir|global|hex>" once: `, dialMode)
 			}
-			seen[decoy222DialModeName] = true
-			continue
-		}
-		if value, ok := strings.CutPrefix(entry, decoy222DialModeName+"."); ok {
-			if opts.fakeSni, ok = decoy.Parse(value); !ok || seen[decoy222DialModeName] {
-				return nil, errors.New(`invalid dialMode, want "MiLiStealth/Decoy222.[strict.][clienthello|fullhello|hellostart|hostname|hex|embed.]<auto|auto-ipopt|1..255|ipopt|md5>.<smart|domain or hex>" once: `, dialMode)
-			}
-			seen[decoy222DialModeName] = true
+			seen[miliDialModeName] = true
 			continue
 		}
 		name, family, list, ok := splitDialModeOption(entry)
@@ -170,7 +161,7 @@ func parseDialMode(dialMode string) (*dialModeOptions, error) {
 		}
 	}
 	if opts.fakeSni != nil && len(seen) > 1 {
-		return nil, errors.New(`dialMode: "Decoy222" can't be combined with "oob" or "ttl": `, dialMode)
+		return nil, errors.New(`dialMode: "mili" can't be combined with "oob" or "ttl": `, dialMode)
 	}
 	return opts, nil
 }
