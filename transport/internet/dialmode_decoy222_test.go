@@ -31,7 +31,7 @@ func TestCheckDialMode(t *testing.T) {
 	}
 	for _, in := range []string{
 		"mili", "mili.auto", "mili.auto.", "mili.0.a.com", "mili.256.a.com",
-		"mili.auto.1.2.3.4", "mili.auto.a.com.", "mili.auto.a b.com", "badprefix.auto.a.com",
+		"mili.auto.1.2.3.4", "mili.auto.a.com.", "mili.auto.a b.com", "mili..a.com",
 		"mili.auto.a.com;", "mili.auto.a.com;oob.0", "ttl.1;mili.auto.a.com",
 		"mili.auto.a.com;mili.5.b.com", "mili.embed", "mili.embed.ipopt.a.com",
 		"mili.embed.md5.a.com", "mili.embed.auto-ipopt.a.com", "mili.embed.a.com;ttl.1",

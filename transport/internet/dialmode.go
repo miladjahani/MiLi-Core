@@ -108,7 +108,7 @@ func cutMiLiPrefix(entry string) (string, bool) {
 
 func CheckDialMode(dialMode string) (*decoy.Option, error) {
 	low := strings.ToLower(dialMode)
-	if !strings.Contains(low, "mili.") && !strings.Contains(low, "milistealth.") {
+	if !strings.Contains(low, "mili") {
 		return nil, nil
 	}
 	opts, err := parseDialMode(dialMode)
