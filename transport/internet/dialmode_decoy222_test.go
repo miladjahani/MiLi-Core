@@ -19,6 +19,8 @@ func TestCheckDialMode(t *testing.T) {
 		{"mili.fullhello.md5.hcaptcha.com", true, false, "", 0},
 		{"mili.embed.a.com", true, true, "a.com", 1},
 		{"mili.strict.embed.9.A.com", true, true, "a.com", 9},
+		{"Decoy222.auto.chatgpt.com", true, false, "", 0},
+		{"decoy222.embed.a.com", true, true, "a.com", 1},
 	} {
 		o, err := CheckDialMode(tc.in)
 		if err != nil || (o != nil) != tc.decoy {

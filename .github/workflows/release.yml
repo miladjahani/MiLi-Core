@@ -117,13 +117,14 @@ jobs:
         run: |
           TAG="${INPUT_VER:-${REF_NAME}}"
           TAG="v${TAG#v}"
-          cd dist
-          for d in mili-core-*; do
+          mkdir -p out
+          for d in dist/mili-core-*; do
+            name=$(basename "$d")
             if [ -f "$d/mili-core.exe" ]; then
-              mv "$d/mili-core.exe" "${d}.exe"
+              cp "$d/mili-core.exe" "out/${name}.exe"
             else
-              mv "$d/mili-core" "${d}"
+              cp "$d/mili-core" "out/${name}"
             fi
           done
-          ls -lh mili-core-*
-          gh release create "$TAG" mili-core-* --latest --target "$GITHUB_SHA" --title "MiLi-Core $TAG" --notes "Native MiLiOS Zero-Copy SNI-Spoofing Core with 279-domain Smart Rotating Decoy Pool (mili.auto.smart / mili.auto.cf / mili.auto.ir / mili.auto.global). Tested & verified on Linux kernel before release."
+          ls -lh out/mili-core-*
+          gh release create "$TAG" out/mili-core-* --latest --target "$GITHUB_SHA" --title "MiLi-Core $TAG" --notes "Native MiLiOS Zero-Copy SNI-Spoofing Core with Dual-Prefix Support (mili.* + Decoy222.*) and 279-domain Smart Rotating Decoy Pool (mili.auto.smart / mili.auto.cf / mili.auto.ir / mili.auto.global). Tested & verified on Linux kernel before release."

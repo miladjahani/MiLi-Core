@@ -103,12 +103,15 @@ func cutMiLiPrefix(entry string) (string, bool) {
 	if strings.HasPrefix(low, "milistealth.") {
 		return entry[12:], true
 	}
+	if strings.HasPrefix(low, "decoy222.") {
+		return entry[9:], true
+	}
 	return "", false
 }
 
 func CheckDialMode(dialMode string) (*decoy.Option, error) {
 	low := strings.ToLower(dialMode)
-	if !strings.Contains(low, "mili") {
+	if !strings.Contains(low, "mili") && !strings.Contains(low, "decoy222") {
 		return nil, nil
 	}
 	opts, err := parseDialMode(dialMode)
