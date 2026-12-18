@@ -1,0 +1,102 @@
+name: Build and Release MiLi-Core
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. 26.12.15-mili.1"
+        required: true
+        default: "26.12.15-mili.1"
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - goos: android
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: darwin
+            goarch: arm64
+      fail-fast: false
+
+    runs-on: ubuntu-latest
+    env:
+      GOOS: ${{ matrix.goos }}
+      GOARCH: ${{ matrix.goarch }}
+      CGO_ENABLED: 0
+    steps:
+      - name: Checkout codebase
+        uses: actions/checkout@v4
+
+      - name: Set up NDK (Android)
+        if: matrix.goos == 'android'
+        run: |
+          wget -qO android-ndk.zip https://dl.google.com/android/repository/android-ndk-r28b-linux.zip
+          unzip -q android-ndk.zip
+          rm android-ndk.zip
+          echo CC="$(realpath android-ndk-*/toolchains/llvm/prebuilt/linux-x86_64/bin)/aarch64-linux-android24-clang" >> $GITHUB_ENV
+          echo CGO_ENABLED=1 >> $GITHUB_ENV
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Build MiLi-Core
+        run: |
+          mkdir -p build_assets
+          COMMID=$(git rev-parse --short HEAD)
+          LDFLAGS="-X github.com/xtls/xray-core/core.build=MiLi-Core-${COMMID} -s -w -buildid="
+          OUT=build_assets/mili-core
+          if [[ ${GOOS} == 'windows' ]]; then
+            OUT=build_assets/mili-core.exe
+            export GOAMD64=v2
+          elif [[ ${GOOS} == 'android' ]]; then
+            LDFLAGS="${LDFLAGS} -checklinkname=0 -extldflags=-Wl,--pack-dyn-relocs=android"
+          fi
+          go build -o ${OUT} -trimpath -buildvcs=false -gcflags="all=-l=4" -ldflags="${LDFLAGS}" -v ./main
+          cp LICENSE build_assets/
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiLi-Core-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: ./build_assets/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Builds
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: MiLi-Core-*
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_VER: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          TAG="${REF_NAME}"
+          if [[ -n "$INPUT_VER" ]]; then TAG="v${INPUT_VER#v}"; fi
+          cd dist
+          for d in MiLi-Core-*; do
+            if [ -f "$d/mili-core.exe" ]; then mv "$d/mili-core.exe" "mili-core-${d#MiLi-Core-}.exe"; else mv "$d/mili-core" "mili-core-${d#MiLi-Core-}"; fi
+          done
+          ls -lh mili-core-*
+          gh release create "$TAG" mili-core-* --latest --target "$GITHUB_SHA" --title "MiLi-Core $TAG" --notes "Native MiLiOS Xray Core with MiLiStealth (Cross-Platform Embed for Windows/Android/macOS/Linux + Auto-TTL Sendfile for Android/Linux) and Smart Rotating Decoy Pool." || gh release upload "$TAG" mili-core-* --clobber
